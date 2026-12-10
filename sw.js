@@ -1,5 +1,5 @@
-importScripts('package-config.js?release=12');
-const {cacheName, resources, validCatalog} = warehousePackage;
+importScripts('package-config.js?release=15');
+const {cacheName, resources} = warehousePackage;
 const scope = self.registration.scope;
 
 self.addEventListener('install', event => {
@@ -19,7 +19,7 @@ self.addEventListener('install', event => {
         await cache.put(new URL(path, scope), response);
       }));
       const catalog = await (await cache.match('catalog.json')).json();
-      if (!validCatalog(catalog)) throw new Error('Incomplete catalog');
+      if (!warehousePackage.validCatalog(catalog)) throw new Error('Incomplete catalog');
       await cache.put('ready', new Response('yes'));
     }
     await self.skipWaiting();

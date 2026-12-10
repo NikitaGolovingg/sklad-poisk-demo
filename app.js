@@ -13,7 +13,10 @@ const trail = [];
 let currentScreen = 'preparation';
 let catalog;
 let record;
-const {cacheName, resources, validCatalog} = warehousePackage;
+let usingImportedCatalog = false;
+const {cacheName, resources} = warehousePackage;
+const importedCatalogCache = 'warehouse-imported-catalog-v1';
+const importedCatalogKey = new URL('./local-catalog', location.href);
 
 function searchScreen() {
   return `<section class="search-screen">
@@ -31,6 +34,11 @@ function searchScreen() {
       <p id="error" class="notice-error" role="alert"></p>
     </form>
     <div id="preview" aria-live="polite"></div>
+    <div class="catalog-import">
+      <button type="button" class="catalog-import-button" data-action="import-catalog">Импорт каталога</button>
+      <input type="file" id="catalog-file" accept=".json,application/json" hidden>
+      <p class="catalog-status" role="status">${usingImportedCatalog ? 'Используется импортированный каталог' : ''}</p>
+    </div>
   </section>`;
 }
 
@@ -64,7 +72,7 @@ function warehouseMap(item) {
     role="img" aria-label="Место дела № ${singleText(item.number)}">
     <svg viewBox="0 0 28 44" aria-hidden="true"><path fill="#ed0000" d="M14 44C11 29 0 22 0 14a14 14 0 1 1 28 0c0 8-11 15-14 30Z"/><circle cx="14" cy="14" r="5" fill="white"/></svg>
   </span>`;
-  return `<section class="warehouse-map"><div class="map"><div class="map-layer"><img src="plan.jpg" alt="Схема склада">${pin}</div></div>
+  return `<section class="warehouse-map"><div class="map"><div class="map-layer"><img src="plan.jpg" alt="Схема рабочей зоны склада">${pin}</div></div>
     <button type="button" class="zoom-map" aria-pressed="false" aria-label="Увеличить схему">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg>
     </button></section>`;
@@ -176,7 +184,7 @@ app.addEventListener('submit', event => {
   const value = input.value.trim();
   clearResult(input);
   const valid = /^\d+$/.test(value) && Number(value) >= 6 && Number(value) <= 210300;
-  const match = valid && catalog.cases.find(item => item.number === Number(value));
+  const match = valid && warehousePackage.lookup(catalog, Number(value));
   if (match) {
     record = match;
     input.blur();
@@ -218,9 +226,61 @@ app.addEventListener('click', event => {
   }
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (action === 'prepare' && currentScreen === 'preparation') prepare();
+  else if (action === 'import-catalog') app.querySelector('#catalog-file').click();
   else if (action === 'search' && catalog) render('search',{focus:false});
   else if (record && Object.hasOwn(views,action)) render(action,{from:`[data-action="${action}"]`});
 });
+
+app.addEventListener('change', async event => {
+  const input = event.target;
+  if (input.id !== 'catalog-file' || !input.files.length) return;
+  const file = input.files[0];
+  const button = app.querySelector('.catalog-import-button');
+  const status = app.querySelector('.catalog-status');
+  button.disabled = true;
+  status.textContent = 'Проверяем каталог…';
+  try {
+    let imported;
+    try {
+      imported = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+    } catch {
+      throw new Error('Файл не удалось прочитать. Выберите каталог в формате JSON.');
+    }
+    if (imported?.schema !== 2 || !warehousePackage.validCatalog(imported))
+      throw new Error('Каталог не прошёл проверку. Выберите JSON, выгруженный из реестра.');
+    try {
+      const local = await caches.open(importedCatalogCache);
+      await local.put(importedCatalogKey, new Response(JSON.stringify(imported)));
+    } catch {
+      throw new Error('Не удалось сохранить каталог на телефоне. Проверьте свободное место.');
+    }
+    catalog = imported;
+    usingImportedCatalog = true;
+    render('search',{focus:false});
+    app.querySelector('.catalog-import-button').focus({preventScroll:true});
+  } catch (error) {
+    status.textContent = error.message + ' Текущий каталог сохранён.';
+  } finally {
+    button.disabled = false;
+    input.value = '';
+  }
+});
+
+async function useCatalog(downloaded) {
+  catalog = downloaded;
+  usingImportedCatalog = false;
+  try {
+    const saved = await caches.match(importedCatalogKey, {cacheName:importedCatalogCache});
+    if (!saved) return;
+    const imported = await saved.json();
+    if (imported?.schema === 2 && warehousePackage.validCatalog(imported)) {
+      catalog = imported;
+      usingImportedCatalog = true;
+    }
+  } catch {
+    // The downloaded catalog is still usable if local storage cannot be read.
+  }
+}
 
 async function prepare() {
   showPreparation('<h1>Подготовка телефона</h1><p role="status">Загрузка полного комплекта…</p>');
@@ -261,9 +321,9 @@ async function prepare() {
       controller.abort();
     }
     const downloaded = await (await cache.match('catalog.json')).json();
-    if (!validCatalog(downloaded)) throw new Error('Каталог неполон');
+    if (!warehousePackage.validCatalog(downloaded)) throw new Error('Каталог неполон');
     await cache.put('ready', new Response('yes'));
-    catalog = downloaded;
+    await useCatalog(downloaded);
     render('search',{focus:false});
     document.querySelector('#app-status').textContent = 'Готово к работе без интернета';
   } catch {
@@ -278,8 +338,8 @@ async function openApp() {
     const complete = (await Promise.all(resources.map(path => cache.match(path)))).every(Boolean);
     if (navigator.serviceWorker?.controller && complete && await cache.match('ready')) {
       const downloaded = await (await cache.match('catalog.json')).json();
-      if (validCatalog(downloaded)) {
-        catalog = downloaded;
+      if (warehousePackage.validCatalog(downloaded)) {
+        await useCatalog(downloaded);
         render('search',{focus:false});
         return;
       }
