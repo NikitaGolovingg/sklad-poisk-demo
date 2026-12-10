@@ -67,15 +67,27 @@ homeButton.addEventListener('click', () => {
   if (catalog) render('search',{focus:false});
 });
 
+// Pixel bounds of the five three-bay racks in the right bank of plan.jpg (1930 × 1320).
+const rackPlanTops = {'С-01':852, 'С-02':921, 'С-03':993, 'С-04':1065, 'С-05':1134};
+function mapPoint(item) {
+  const top = rackPlanTops[item.rack];
+  if (!Number.isFinite(top)) return {x:item.x, y:item.y, approximate:true};
+  if (!['А','Б'].includes(item.side) || ![1,2,3].includes(item.row))
+    return {x:1570 / 1930, y:(top + 29) / 1320, approximate:true};
+  const bay = item.side === 'А' ? 3 - item.row : item.row - 1;
+  return {x:(1515 + 56 * bay) / 1930, y:(top + (item.side === 'А' ? 15 : 44)) / 1320, approximate:false};
+}
+
 function warehouseMap(item) {
-  const pin = `<span class="pin" style="left:${item.x * 100}%;top:${item.y * 100}%"
-    role="img" aria-label="Место дела № ${singleText(item.number)}">
+  const {x, y, approximate} = mapPoint(item);
+  const pin = `<span class="pin${approximate ? ' pin-approximate' : ''}" style="left:${x * 100}%;top:${y * 100}%"
+    role="img" aria-label="${approximate ? 'Примерное расположение стеллажа' : 'Место дела № ' + singleText(item.number)}">
     <svg viewBox="0 0 28 44" aria-hidden="true"><path fill="#ed0000" d="M14 44C11 29 0 22 0 14a14 14 0 1 1 28 0c0 8-11 15-14 30Z"/><circle cx="14" cy="14" r="5" fill="white"/></svg>
   </span>`;
   return `<section class="warehouse-map"><div class="map"><div class="map-layer"><img src="plan.jpg" alt="Схема рабочей зоны склада">${pin}</div></div>
     <button type="button" class="zoom-map" aria-pressed="false" aria-label="Увеличить схему">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg>
-    </button></section>`;
+    </button></section>${approximate ? '<p class="map-accuracy">Примерно: указан стеллаж, ряд на схеме не уточнён.</p>' : ''}`;
 }
 
 function toggleMap(button) {

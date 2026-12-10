@@ -31,10 +31,18 @@ function locationRows(rows) {
   return `<dl>${rows.map(([icon, label, value]) => `<div class="single-row">
     ${singleIcon(icon)}<dt>${label}:</dt><dd>${value}</dd></div>`).join('')}</dl>`;
 }
+function shelfPosition(item) {
+  if (Number.isInteger(item?.position)) return item.position;
+  const suffix = typeof item?.place === 'string' && item.place.match(/-(?:П)?(\d+)$/);
+  return suffix ? Number(suffix[1]) : null;
+}
+function rackWithSide(item) {
+  return singleText(item.side ? `${item.rack} ${item.side}` : item.rack);
+}
 function singleCard(item, kind) {
-  const rows = [['rack','Стеллаж',singleText(item.rack)]];
+  const rows = [['rack','Стеллаж',kind === 'location' ? rackWithSide(item) : singleText(item.rack)]];
   if (kind === 'location') rows.push(['layers','Ряд, ярус',`Ряд ${singleText(item.row)}, ярус ${singleText(item.tier)}`]);
-  if (kind === 'location') rows.push(['place','Место',singleText(item.place)]);
+  if (kind === 'location') rows.push(['place','Место',singleText(shelfPosition(item))]);
   rows.push(['folder','Папка',folderRange(item.folder)]);
   return `<article class="single-card${kind === 'result' ? ' single-card-result' : ''}">
     <div class="single-card-title">${singleIcon('document')}<strong>Дело № ${singleText(item.number)}</strong></div>
@@ -58,11 +66,14 @@ function shelfPreview(item) {
   const slots = [left, item, right];
   return `<figure class="shelf-preview" aria-label="Схема возврата папки"><ul role="list">${slots.map((slot, index) => {
     const target = index === 1;
+    const edge = index === 0 && item.position === 1 || index === 2 && item.shelfEnd === item.position && Number.isInteger(item.position);
+    if (edge) return `<li class="shelf-slot shelf-edge shelf-edge-${index === 0 ? 'left' : 'right'}">
+      <span class="visually-hidden">Край стеллажа</span></li>`;
     const folder = typeof slot === 'string' ? slot : slot?.folder;
     return `<li class="shelf-slot${folder ? '' : ' shelf-slot-unknown'}"${target ? ' aria-current="true"' : ''}>
       ${target ? '<span class="visually-hidden">Вернуть сюда. </span>' : ''}
       <span class="shelf-folder">${folder ? folderRange(folder) : 'Нет данных'}</span>
-      <span class="shelf-place">${singleText(slot?.place)}</span>
+      <span class="shelf-place">${singleText(shelfPosition(slot))}</span>
     </li>`;
   }).join('')}</ul></figure>`;
 }
@@ -71,8 +82,8 @@ function singleReturn(item) {
     <div class="single-return-hint">${singleIcon('return')}<h1 data-screen-heading tabindex="-1">Верните папку на место:</h1></div>
     <section class="return-address" aria-label="Адрес папки">${locationRows([
       ['folder','Папка',folderRange(item.folder)],
-      ['rack','Стеллаж',singleText(item.rack)],
-      ['place','Место',singleText(item.place)]
+      ['rack','Стеллаж',rackWithSide(item)],
+      ['place','Место',singleText(shelfPosition(item))]
     ])}</section>
     ${shelfPreview(item)}
     ${bottomAction('Подтвердить возврат','single-done','check')}

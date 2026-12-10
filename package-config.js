@@ -1,5 +1,5 @@
 const warehousePackage = {
-  cacheName: 'warehouse-single-case-shell-v15',
+  cacheName: 'warehouse-single-case-shell-v16',
   resources: ['index.html', 'style.css', 'package-config.js', 'single-case.js', 'app.js', 'plan.jpg', 'catalog.json', 'nopriz.png', 'demo-shelf.jpg'],
   validCatalog(catalog) {
     if (catalog?.schema === 2) return this.validFolderCatalog(catalog);
@@ -17,13 +17,19 @@ const warehousePackage = {
     return true;
   },
   validFolderCatalog(catalog) {
-    const {folders, count, searchableCount, revision} = catalog;
+    const {folders, count, searchableCount, revision, shelfEnds} = catalog;
     if (!Array.isArray(folders) || folders.length === 0 || folders.length !== count
       || typeof revision !== 'string' || !revision) return false;
     const ids = new Set();
     const places = new Set();
     const exact = new Set();
     const ranges = [];
+    if (shelfEnds !== undefined) {
+      if (!shelfEnds || typeof shelfEnds !== 'object' || Array.isArray(shelfEnds)) return false;
+      for (const [key, end] of Object.entries(shelfEnds)) {
+        if (!/^С-\d{2}-[АБ]-\d+-\d+$/.test(key) || !Number.isSafeInteger(end) || end < 1) return false;
+      }
+    }
     const validNumber = number => Number.isInteger(number) && number >= 6 && number <= 210300;
     for (const item of folders) {
       if (!item || typeof item.folderId !== 'string' || !item.folderId
@@ -33,6 +39,7 @@ const warehousePackage = {
         || ![item.x, item.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return false;
       const place = `${item.rack}-${item.side}-Р${String(item.row).padStart(2,'0')}-Я${String(item.tier).padStart(2,'0')}-П${String(item.position).padStart(3,'0')}`;
       if (item.place !== place || ids.has(item.folderId) || places.has(place)) return false;
+      if (item.position > (shelfEnds?.[this.shelfKey(item)] ?? Infinity)) return false;
       ids.add(item.folderId);
       places.add(place);
       if (item.number !== null) {
@@ -47,15 +54,18 @@ const warehousePackage = {
     return searchableCount > 0 && searchableCount === ranges.length + exact.size
       && ranges.every((item,i) => i === 0 || ranges[i-1].to < item.from);
   },
+  shelfKey({rack, side, row, tier}) {
+    return `${rack}-${side}-${row}-${tier}`;
+  },
   lookup(catalog, number) {
     if (catalog.schema !== 2) return catalog.cases.find(item => item.number === number);
     const {folders} = catalog;
     const item = folders.find(folder => folder.number === number)
       ?? folders.find(folder => folder.from !== null && folder.from <= number && number <= folder.to);
     if (!item) return;
+    const key = this.shelfKey(item);
     const neighbors = [-1,1].map(offset => folders.find(folder =>
-      folder.rack === item.rack && folder.side === item.side && folder.row === item.row
-      && folder.tier === item.tier && folder.position === item.position + offset) ?? null);
-    return {...item, number, neighbors};
+      folder.position === item.position + offset && this.shelfKey(folder) === key) ?? null);
+    return {...item, number, neighbors, shelfEnd:catalog.shelfEnds?.[key]};
   }
 };
