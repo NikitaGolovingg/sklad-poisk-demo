@@ -1,5 +1,5 @@
 const warehousePackage = {
-  cacheName: 'warehouse-single-case-shell-v16',
+  cacheName: 'warehouse-single-case-shell-v17',
   resources: ['index.html', 'style.css', 'package-config.js', 'single-case.js', 'app.js', 'plan.jpg', 'catalog.json', 'nopriz.png', 'demo-shelf.jpg'],
   validCatalog(catalog) {
     if (catalog?.schema === 2) return this.validFolderCatalog(catalog);

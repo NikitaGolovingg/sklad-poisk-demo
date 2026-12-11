@@ -39,11 +39,28 @@ function shelfPosition(item) {
 function rackWithSide(item) {
   return singleText(item.side ? `${item.rack} ${item.side}` : item.rack);
 }
+function sectionValue({row, tier}) {
+  if (![row, tier].every(value => Number.isInteger(value) && value > 0)) return '—';
+  return `<span class="section-value">${row}${tier}
+    <button class="section-help" type="button" aria-label="Что означает номер секции"
+      aria-controls="section-explanation" aria-expanded="false"><span aria-hidden="true">?</span></button>
+  </span>
+  <span id="section-explanation" class="section-explanation" hidden>
+    ${row} — ряд, ${tier} — ярус.
+  </span>`;
+}
 function singleCard(item, kind) {
-  const rows = [['rack','Стеллаж',kind === 'location' ? rackWithSide(item) : singleText(item.rack)]];
-  if (kind === 'location') rows.push(['layers','Ряд, ярус',`Ряд ${singleText(item.row)}, ярус ${singleText(item.tier)}`]);
-  if (kind === 'location') rows.push(['place','Место',singleText(shelfPosition(item))]);
-  rows.push(['folder','Папка',folderRange(item.folder)]);
+  const rack = kind === 'result' && item.side
+    ? singleText(`${item.rack} ${item.side.toLowerCase()}`)
+    : rackWithSide(item);
+  const rows = [['rack','Стеллаж',rack]];
+  if (kind === 'result') {
+    rows.push(['layers','Секция',sectionValue(item)]);
+  } else {
+    rows.push(['layers','Ряд, ярус',`Ряд ${singleText(item.row)}, ярус ${singleText(item.tier)}`]);
+    rows.push(['place','Место',singleText(shelfPosition(item))]);
+    rows.push(['folder','Папка',folderRange(item.folder)]);
+  }
   return `<article class="single-card${kind === 'result' ? ' single-card-result' : ''}">
     <div class="single-card-title">${singleIcon('document')}<strong>Дело № ${singleText(item.number)}</strong></div>
     ${locationRows(rows)}
