@@ -1,20 +1,14 @@
 const warehousePackage = {
-  cacheName: 'warehouse-single-case-shell-v18',
-  resources: ['index.html', 'style.css', 'package-config.js', 'single-case.js', 'app.js', 'plan.jpg', 'catalog.json', 'nopriz.png', 'demo-shelf.jpg'],
+  // The worker reports the validated release actually used by this page.
+  cacheName: null,
+  cacheKey(id) {
+    return 'warehouse-single-case-shell-' + id;
+  },
+  // Pixel coordinates in app.js are approved for this specific 1930 × 1320 map.
+  mapHash: 'c798f49ad3537289ac55d516753deb318f4cc43390a9b9cb20bef722923472d1',
+  resources: ['index.html', 'style.css', 'package-config.js', 'single-case.js', 'app.js', 'plan.jpg', 'nopriz.png', 'demo-shelf.jpg'],
   validCatalog(catalog) {
-    if (catalog?.schema === 2) return this.validFolderCatalog(catalog);
-    if (catalog?.version !== 'package-test-1' || !Array.isArray(catalog.cases)
-      || catalog.cases.length === 0 || catalog.cases.length !== catalog.count) return false;
-    const numbers = new Set();
-    const places = new Map();
-    for (const item of catalog.cases) {
-      if (!item || !Number.isInteger(item.number) || item.number < 6 || item.number > 210300
-        || numbers.has(item.number) || !item.folderId || !item.place) return false;
-      if (places.has(item.folderId) && places.get(item.folderId) !== item.place) return false;
-      numbers.add(item.number);
-      places.set(item.folderId, item.place);
-    }
-    return true;
+    return catalog?.schema === 2 && !catalog.demo && this.validFolderCatalog(catalog);
   },
   validFolderCatalog(catalog) {
     const {folders, count, searchableCount, revision, shelfEnds} = catalog;
@@ -58,7 +52,6 @@ const warehousePackage = {
     return `${rack}-${side}-${row}-${tier}`;
   },
   lookup(catalog, number) {
-    if (catalog.schema !== 2) return catalog.cases.find(item => item.number === number);
     const {folders} = catalog;
     const item = folders.find(folder => folder.number === number)
       ?? folders.find(folder => folder.from !== null && folder.from <= number && number <= folder.to);

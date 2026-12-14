@@ -14,9 +14,9 @@ let currentScreen = 'preparation';
 let catalog;
 let record;
 let usingImportedCatalog = false;
-const {cacheName, resources} = warehousePackage;
 const importedCatalogCache = 'warehouse-imported-catalog-v1';
 const importedCatalogKey = new URL('./local-catalog', location.href);
+const importRequiredKey = 'warehouse-require-import:' + importedCatalogKey.href;
 
 function searchScreen() {
   return `<section class="search-screen">
@@ -49,6 +49,7 @@ function syncHeader() {
 }
 
 function goBack() {
+  if (!catalog) return;
   const previous = trail.pop();
   if (!previous) {
     render('search',{focus:false});
@@ -189,13 +190,24 @@ function openSearch(input) {
   syncHeader();
 }
 
-app.addEventListener('submit', event => {
+app.addEventListener('submit', async event => {
   event.preventDefault();
   const input = event.target.querySelector('#number');
   if (!input || !catalog) return;
   openSearch(input);
   const value = input.value.trim();
   clearResult(input);
+  if (usingImportedCatalog) {
+    const current = catalog;
+    let saved;
+    try {
+      const response = await caches.match(importedCatalogKey, {cacheName:importedCatalogCache});
+      saved = await response?.json();
+    } catch { /* Restore through the import screen below. */ }
+    if (catalog !== current || !input.isConnected || value !== input.value.trim()) return;
+    if (!warehousePackage.validCatalog(saved)) return requireCatalog();
+    catalog = saved;
+  }
   const valid = /^\d+$/.test(value) && Number(value) >= 6 && Number(value) <= 210300;
   const match = valid && warehousePackage.lookup(catalog, Number(value));
   if (match) {
@@ -255,7 +267,7 @@ app.addEventListener('change', async event => {
   const input = event.target;
   if (input.id !== 'catalog-file' || !input.files.length) return;
   const file = input.files[0];
-  const button = app.querySelector('.catalog-import-button');
+  const button = app.querySelector('[data-action=import-catalog]');
   const status = app.querySelector('.catalog-status');
   button.disabled = true;
   status.textContent = 'Проверяем каталог…';
@@ -276,36 +288,91 @@ app.addEventListener('change', async event => {
     }
     catalog = imported;
     usingImportedCatalog = true;
+    try { localStorage.setItem(importRequiredKey, 'yes'); } catch { /* Optional pilot guard. */ }
+    document.querySelector('#app-status').textContent = 'Готово к работе без интернета';
     render('search',{focus:false});
     app.querySelector('.catalog-import-button').focus({preventScroll:true});
   } catch (error) {
-    status.textContent = error.message + ' Текущий каталог сохранён.';
+    status.textContent = error.message + (catalog ? ' Текущий каталог сохранён.' : '');
   } finally {
     button.disabled = false;
     input.value = '';
   }
 });
 
-async function useCatalog(downloaded) {
-  catalog = downloaded;
+function requireCatalog() {
+  catalog = null;
   usingImportedCatalog = false;
+  record = null;
+  trail.length = 0;
+  document.querySelector('#app-status').textContent = '';
+  showPreparation(`<h1>Нужен рабочий каталог</h1>
+    <p>Выберите файл JSON с данными склада. После импорта поиск будет доступен без интернета.</p>
+    ${singleAction('Импорт каталога','import-catalog','download')}
+    <input type="file" id="catalog-file" accept=".json,application/json" hidden>
+    <p class="catalog-status notice-error" role="alert"></p>`);
+}
+
+async function loadCatalog(active) {
   try {
     const saved = await caches.match(importedCatalogKey, {cacheName:importedCatalogCache});
-    if (!saved) return;
-    const imported = await saved.json();
-    if (imported?.schema === 2 && warehousePackage.validCatalog(imported)) {
+    if (saved) {
+      const imported = await saved.json();
+      if (!warehousePackage.validCatalog(imported)) return false;
       catalog = imported;
       usingImportedCatalog = true;
+      try { localStorage.setItem(importRequiredKey, 'yes'); } catch { /* Optional pilot guard. */ }
+      return true;
+    }
+    if (active.privateCatalog && !localStorage.getItem(importRequiredKey)) {
+      const response = await caches.match('catalog.json', {cacheName:active.cacheName});
+      const downloaded = await response.json();
+      if (warehousePackage.validCatalog(downloaded)) {
+        catalog = downloaded;
+        usingImportedCatalog = false;
+        return true;
+      }
     }
   } catch {
-    // The downloaded catalog is still usable if local storage cannot be read.
+    // Missing or unreadable local data must never open search.
   }
+  return false;
+}
+
+// The same worker code verifies installs, upgrades and offline restarts.
+function workerRelease(action, progress) {
+  return new Promise((resolve, reject) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => finish(null), 55000);
+    function finish(active) {
+      clearTimeout(timer);
+      channel.port1.close();
+      if (active) resolve(active);
+      else reject(Error('Offline package unavailable'));
+    }
+    channel.port1.onmessage = ({data}) => {
+      if (data.count) progress?.(data.count, data.total);
+      else finish(data.active);
+    };
+    navigator.serviceWorker.controller.postMessage({action}, [channel.port2]);
+  });
+}
+
+async function startRelease(active) {
+  warehousePackage.cacheName = active.cacheName;
+  warehousePackage.diagnostics = () => ({
+    version:active.version, release:active.id, cacheName:active.cacheName,
+    source:!catalog ? 'missing' : usingImportedCatalog ? 'import' : 'private',
+    revision:catalog?.revision ?? null
+  });
+  if (!await loadCatalog(active)) return requireCatalog();
+  render('search',{focus:false});
 }
 
 async function prepare() {
   showPreparation('<h1>Подготовка телефона</h1><p role="status">Загрузка полного комплекта…</p>');
   try {
-    await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
     if (!navigator.serviceWorker.controller) {
       await new Promise((resolve, reject) => {
         const workers = navigator.serviceWorker;
@@ -323,29 +390,12 @@ async function prepare() {
         check();
       });
     }
-    const cache = await caches.open(cacheName);
     const status = app.querySelector('[role=status]');
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
-    let completed = 0;
-    try {
-      await Promise.all(resources.map(async path => {
-        const url = path + '?release=' + cacheName;
-        const response = await fetch(url, {cache:'no-store', signal:controller.signal});
-        if (!response.ok) throw new Error('Incomplete download: ' + path);
-        await cache.put(path, response);
-        status.textContent = 'Сохранено ' + (++completed) + ' из ' + resources.length;
-      }));
-    } finally {
-      clearTimeout(timeout);
-      controller.abort();
-    }
-    const downloaded = await (await cache.match('catalog.json')).json();
-    if (!warehousePackage.validCatalog(downloaded)) throw new Error('Каталог неполон');
-    await cache.put('ready', new Response('yes'));
-    await useCatalog(downloaded);
-    render('search',{focus:false});
-    document.querySelector('#app-status').textContent = 'Готово к работе без интернета';
+    const active = await workerRelease('prepare', (count,total) => {
+      status.textContent = 'Сохранено ' + count + ' из ' + total;
+    });
+    await startRelease(active);
+    if (catalog) document.querySelector('#app-status').textContent = 'Готово к работе без интернета';
   } catch {
     showPreparation('<h1>Подготовка телефона</h1><p class="notice-error" role="alert">Не удалось сохранить комплект. Проверьте подключение и свободное место, затем повторите загрузку.</p>'
       + singleAction('Повторить загрузку','prepare','download'));
@@ -354,20 +404,14 @@ async function prepare() {
 
 async function openApp() {
   try {
-    const cache = await caches.open(cacheName);
-    const complete = (await Promise.all(resources.map(path => cache.match(path)))).every(Boolean);
-    if (navigator.serviceWorker?.controller && complete && await cache.match('ready')) {
-      const downloaded = await (await cache.match('catalog.json')).json();
-      if (warehousePackage.validCatalog(downloaded)) {
-        await useCatalog(downloaded);
-        render('search',{focus:false});
-        return;
-      }
+    if (navigator.serviceWorker?.controller) {
+      await startRelease(await workerRelease('status'));
+      return;
     }
   } catch {
     // Safari may have removed the offline files.
   }
-  showPreparation('<h1>Подготовка телефона</h1><p>Скачайте комплект перед входом на склад. После загрузки поиск, схема и возврат папки будут доступны без интернета.</p>'
+  showPreparation('<h1>Подготовка телефона</h1><p>Скачайте приложение через интернет. Для поиска понадобится рабочий каталог склада.</p>'
     + singleAction('Скачать весь комплект','prepare','download'));
 }
 
