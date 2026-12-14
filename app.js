@@ -80,14 +80,15 @@ function mapPoint(item) {
 
 function warehouseMap(item) {
   const {x, y, approximate} = mapPoint(item);
+  const rack = rackWithSide(item);
   const pin = `<span class="pin${approximate ? ' pin-approximate' : ''}" style="left:${x * 100}%;top:${y * 100}%"
-    role="img" aria-label="${approximate ? 'Примерное расположение стеллажа' : 'Место дела № ' + singleText(item.number)}">
+    role="img" aria-label="${approximate ? `Примерное расположение стеллажа ${rack}` : `Место дела № ${singleText(item.number)}, стеллаж ${rack}`}">
     <svg viewBox="0 0 28 44" aria-hidden="true"><path fill="#ed0000" d="M14 44C11 29 0 22 0 14a14 14 0 1 1 28 0c0 8-11 15-14 30Z"/><circle cx="14" cy="14" r="5" fill="white"/></svg>
   </span>`;
   return `<section class="warehouse-map"><div class="map"><div class="map-layer"><img src="plan.jpg" alt="Схема рабочей зоны склада">${pin}</div></div>
     <button type="button" class="zoom-map" aria-pressed="false" aria-label="Увеличить схему">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg>
-    </button></section>${approximate ? '<p class="map-accuracy">Примерно: указан стеллаж, ряд на схеме не уточнён.</p>' : ''}`;
+    </button></section>${approximate ? `<p class="map-accuracy">Примерно: стеллаж ${rack}, ряд на схеме не уточнён.</p>` : ''}`;
 }
 
 function toggleMap(button) {

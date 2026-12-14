@@ -1,4 +1,4 @@
-importScripts('package-config.js?release=17');
+importScripts('package-config.js?release=18');
 const {cacheName, resources} = warehousePackage;
 const scope = self.registration.scope;
 

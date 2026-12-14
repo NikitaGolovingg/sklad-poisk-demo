@@ -36,24 +36,31 @@ function shelfPosition(item) {
   const suffix = typeof item?.place === 'string' && item.place.match(/-(?:П)?(\d+)$/);
   return suffix ? Number(suffix[1]) : null;
 }
-function rackWithSide(item) {
-  return singleText(item.side ? `${item.rack} ${item.side}` : item.rack);
+function rackNumber({rack}) {
+  return typeof rack === 'string' ? rack.match(/^(?:С-)?(\d+)$/u)?.[1] : undefined;
 }
-function sectionValue({row, tier}) {
-  if (![row, tier].every(value => Number.isInteger(value) && value > 0)) return '—';
-  return `<span class="section-value">${row}${tier}
+function rackSide({side}) {
+  const letter = typeof side === 'string' ? side.toUpperCase() : '';
+  return letter === 'А' || letter === 'Б' ? letter : '';
+}
+function rackWithSide(item) {
+  return singleText([rackNumber(item) ?? item.rack ?? '—', rackSide(item)].filter(Boolean).join(' '));
+}
+function sectionValue(item) {
+  const rack = rackNumber(item);
+  const side = rackSide(item);
+  const {row, tier} = item;
+  if (!rack || !side || ![row, tier].every(value => Number.isInteger(value) && value >= 1 && value <= 9)) return '—';
+  return `<span class="section-value">${rack}${side}${row}${tier}
     <button class="section-help" type="button" aria-label="Что означает номер секции"
       aria-controls="section-explanation" aria-expanded="false"><span aria-hidden="true">?</span></button>
   </span>
   <span id="section-explanation" class="section-explanation" hidden>
-    ${row} — ряд, ${tier} — ярус.
+    ${rack} — стеллаж, ${side} — сторона, ${row} — ряд, ${tier} — ярус.
   </span>`;
 }
 function singleCard(item, kind) {
-  const rack = kind === 'result' && item.side
-    ? singleText(`${item.rack} ${item.side.toLowerCase()}`)
-    : rackWithSide(item);
-  const rows = [['rack','Стеллаж',rack]];
+  const rows = [['rack','Стеллаж',rackWithSide(item)]];
   if (kind === 'result') {
     rows.push(['layers','Секция',sectionValue(item)]);
   } else {
