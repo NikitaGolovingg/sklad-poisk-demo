@@ -121,17 +121,17 @@ button:focus-visible,input:focus-visible { outline:2px solid var(--blue); outlin
 .single-row dt { font-size:clamp(13px,3.7vw,16px); }
 .single-row dd { margin:0; font-size:clamp(15px,4.65vw,20px); font-weight:700; overflow-wrap:anywhere; }
 .single-card-result dl { border-bottom:1px solid #e0e8f3; margin-bottom:16px; }
-.section-value { display:flex; align-items:center; gap:4px; }
-.section-help {
+.address-value { display:flex; align-items:center; gap:4px; }
+.address-help {
   display:grid; place-items:center; min-width:44px; min-height:44px;
   padding:0; border:0; border-radius:50%; background:transparent; color:var(--blue);
   font:700 14px/1 system-ui,sans-serif;
 }
-.section-help span {
+.address-help span {
   display:grid; place-items:center; width:23px; height:23px;
   border:1.5px solid currentColor; border-radius:50%;
 }
-.section-explanation { display:block; margin-bottom:6px; color:var(--muted); font-size:.875rem; font-weight:400; }
+.address-explanation { display:block; margin-bottom:6px; color:var(--muted); font-size:.875rem; font-weight:400; }
 .single-action {
   display:flex; align-items:center; justify-content:center; gap:9px; width:100%; min-height:var(--action-height);
   padding:8px; border:0; border-radius:var(--control-radius); background:var(--action-fill); color:white;

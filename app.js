@@ -236,11 +236,11 @@ app.addEventListener('touchend', event => {
   input.focus({preventScroll:true});
 }, {passive:false});
 app.addEventListener('click', event => {
-  const sectionHelp = event.target.closest('.section-help');
-  if (sectionHelp) {
-    const explanation = document.getElementById(sectionHelp.getAttribute('aria-controls'));
+  const addressHelp = event.target.closest('.address-help');
+  if (addressHelp) {
+    const explanation = document.getElementById(addressHelp.getAttribute('aria-controls'));
     explanation.hidden = !explanation.hidden;
-    sectionHelp.setAttribute('aria-expanded', String(!explanation.hidden));
+    addressHelp.setAttribute('aria-expanded', String(!explanation.hidden));
     return;
   }
   const clear = event.target.closest('.clear-query');

@@ -46,26 +46,36 @@ function rackSide({side}) {
 function rackWithSide(item) {
   return singleText([rackNumber(item) ?? item.rack ?? '—', rackSide(item)].filter(Boolean).join(' '));
 }
-function sectionValue(item) {
+function sectionParts(item) {
   const rack = rackNumber(item);
   const side = rackSide(item);
   const {row, tier} = item;
-  if (!rack || !side || ![row, tier].every(value => Number.isInteger(value) && value >= 1 && value <= 9)) return '—';
-  return `<span class="section-value">${rack}${side}${row}${tier}
-    <button class="section-help" type="button" aria-label="Что означает номер секции"
-      aria-controls="section-explanation" aria-expanded="false"><span aria-hidden="true">?</span></button>
+  if (rack && side && [row, tier].every(value => Number.isInteger(value) && value >= 1 && value <= 9)) {
+    return [rack, side, row, tier];
+  }
+}
+function sectionValue(item) {
+  const parts = sectionParts(item);
+  if (!parts) return '—';
+  const [rack, side, row, tier] = parts;
+  return addressValue('section', parts.join(''), 'Что означает номер секции',
+    `${rack} — стеллаж, ${side} — сторона, ${row} — ряд, ${tier} — ярус.`);
+}
+function placeValue(item) {
+  return addressValue('place', singleText(shelfPosition(item)), 'Как считать места на полке',
+    'Считайте места слева направо, стоя лицом к полке.');
+}
+function addressValue(kind, value, label, explanation) {
+  return `<span class="address-value ${kind}-value"><span class="address-number">${value}</span>
+    <button class="address-help ${kind}-help" type="button" aria-label="${label}"
+      aria-controls="${kind}-explanation" aria-expanded="false"><span aria-hidden="true">?</span></button>
   </span>
-  <span id="section-explanation" class="section-explanation" hidden>
-    ${rack} — стеллаж, ${side} — сторона, ${row} — ряд, ${tier} — ярус.
-  </span>`;
+  <span id="${kind}-explanation" class="address-explanation" hidden>${explanation}</span>`;
 }
 function singleCard(item, kind) {
-  const rows = [['rack','Стеллаж',rackWithSide(item)]];
-  if (kind === 'result') {
-    rows.push(['layers','Секция',sectionValue(item)]);
-  } else {
-    rows.push(['layers','Ряд, ярус',`Ряд ${singleText(item.row)}, ярус ${singleText(item.tier)}`]);
-    rows.push(['place','Место',singleText(shelfPosition(item))]);
+  const rows = [['rack','Стеллаж',rackWithSide(item)], ['layers','Секция',sectionValue(item)]];
+  if (kind !== 'result') {
+    rows.push(['place','Место',placeValue(item)]);
     rows.push(['folder','Папка',folderRange(item.folder)]);
   }
   return `<article class="single-card${kind === 'result' ? ' single-card-result' : ''}">
@@ -106,8 +116,8 @@ function singleReturn(item) {
     <div class="single-return-hint">${singleIcon('return')}<h1 data-screen-heading tabindex="-1">Верните папку на место:</h1></div>
     <section class="return-address" aria-label="Адрес папки">${locationRows([
       ['folder','Папка',folderRange(item.folder)],
-      ['rack','Стеллаж',rackWithSide(item)],
-      ['place','Место',singleText(shelfPosition(item))]
+      ['layers','Секция',sectionValue(item)],
+      ['place','Место',placeValue(item)]
     ])}</section>
     ${shelfPreview(item)}
     ${bottomAction('Подтвердить возврат','single-done','check')}
