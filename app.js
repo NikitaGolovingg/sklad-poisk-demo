@@ -70,7 +70,13 @@ homeButton.addEventListener('click', () => {
 
 // Pixel bounds of the five three-bay racks in the right bank of plan.jpg (1930 × 1320).
 const rackPlanTops = {'С-01':852, 'С-02':921, 'С-03':993, 'С-04':1065, 'С-05':1134};
+const leftBankCenters = {
+  'С-06':774, 'С-07':824, 'С-08':896, 'С-09':966,
+  'С-10':1034, 'С-11':1106, 'С-12':1163, 'С-13':1190
+};
 function mapPoint(item) {
+  const leftBankY = leftBankCenters[item.rack];
+  if (Number.isFinite(leftBankY)) return {x:1291 / 1930, y:leftBankY / 1320, approximate:true};
   const top = rackPlanTops[item.rack];
   if (!Number.isFinite(top)) return {x:item.x, y:item.y, approximate:true};
   if (!['А','Б'].includes(item.side) || ![1,2,3].includes(item.row))

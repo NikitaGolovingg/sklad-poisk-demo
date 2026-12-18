@@ -1,4 +1,4 @@
-const release = {"version":"0.3.0-preview.14","files":{"index.html":"00e3ecaa33a72689966e002980eb08637e19b2ac085fc72103cde7a9973c32ed","style.css":"9876c20adf28f448fb5d7720a80f5e4f25de10f7800652ac6f1fee07eb6b8d6e","package-config.js":"b5a61edb30298ec5108a22490e801a2d2b9bddde8e1ccf98a4a886ea95aef557","single-case.js":"d4244a2509a7712f2b21f09f063725f551a13f4780e70b2cabd941c15d4dfd85","app.js":"ca02ea7564c0c87760110e307f76f67c52b9daf693a74b1188cd98e8d9b9152d","plan.jpg":"c798f49ad3537289ac55d516753deb318f4cc43390a9b9cb20bef722923472d1","nopriz.png":"b928873419a25e892ee2d72e693c152053e9b92b705e82d311a8d0cabfbcfc30","demo-shelf.jpg":"a88daa528ad10e6c6ded33bcb9057f92dcbd693ddc6035e7c0d2c858467ac3ef"},"privateCatalog":false,"workingOnly":true,"workerHash":"1deab6fb0ff89d751657efa8df383215e5904137ba5a65fc2f0f826a0f48216e","id":"53c5d86dde74914d6262dcd701f1c334acda4eb974f8517d5c5d1bc5bb3413e7"};
+const release = {"version":"0.3.0-preview.15","files":{"index.html":"00e3ecaa33a72689966e002980eb08637e19b2ac085fc72103cde7a9973c32ed","style.css":"9876c20adf28f448fb5d7720a80f5e4f25de10f7800652ac6f1fee07eb6b8d6e","package-config.js":"358e71862b55d4c24de54e30a9ca2210f322c68899d6fd571aca939d7c63f30a","single-case.js":"d4244a2509a7712f2b21f09f063725f551a13f4780e70b2cabd941c15d4dfd85","app.js":"a8061f9218474e13446f901da0102d7b92576cfd9a44f3ce9f2eace66486abc4","plan.jpg":"8f7e553c2a0665f778d99fc17c027028ff93e6e61b3913a05531403615169dea","nopriz.png":"b928873419a25e892ee2d72e693c152053e9b92b705e82d311a8d0cabfbcfc30","demo-shelf.jpg":"a88daa528ad10e6c6ded33bcb9057f92dcbd693ddc6035e7c0d2c858467ac3ef"},"privateCatalog":false,"workingOnly":true,"workerHash":"1deab6fb0ff89d751657efa8df383215e5904137ba5a65fc2f0f826a0f48216e","id":"fe8bc6e4a3204b9886f380b6999716c66fc04faac4268cbad648b1568e666154"};
 const warehousePackage = {
   // The worker reports the validated release actually used by this page.
   cacheName: null,
@@ -6,7 +6,7 @@ const warehousePackage = {
     return 'warehouse-single-case-shell-' + id;
   },
   // Pixel coordinates in app.js are approved for this specific 1930 × 1320 map.
-  mapHash: 'c798f49ad3537289ac55d516753deb318f4cc43390a9b9cb20bef722923472d1',
+  mapHash: '8f7e553c2a0665f778d99fc17c027028ff93e6e61b3913a05531403615169dea',
   resources: ['index.html', 'style.css', 'package-config.js', 'single-case.js', 'app.js', 'plan.jpg', 'nopriz.png', 'demo-shelf.jpg'],
   validCatalog(catalog) {
     return catalog?.schema === 2 && !catalog.demo && this.validFolderCatalog(catalog);
