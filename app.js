@@ -224,7 +224,8 @@ app.addEventListener('submit', async event => {
     return;
   }
   if (!valid) input.setAttribute('aria-invalid','true');
-  app.querySelector('#error').textContent = valid ? 'Дело не найдено в загруженном каталоге'
+  app.querySelector('#error').textContent = valid ? (warehousePackage.requiresAddressCheck(catalog, Number(value))
+    ? 'Место хранения этого дела требует сверки.' : 'Дело не найдено в загруженном каталоге')
     : value ? 'Введите целый номер от 6 до 210300.' : 'Введите номер дела.';
 });
 

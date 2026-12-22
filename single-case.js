@@ -50,7 +50,7 @@ function sectionParts(item) {
   const rack = rackNumber(item);
   const side = rackSide(item);
   const {row, tier} = item;
-  if (rack && side && [row, tier].every(value => Number.isInteger(value) && value >= 1 && value <= 9)) {
+  if (rack && (side || item.side === null) && [row, tier].every(value => Number.isInteger(value) && value >= 1 && value <= 9)) {
     return [rack, side, row, tier];
   }
 }
@@ -59,7 +59,7 @@ function sectionValue(item) {
   if (!parts) return '—';
   const [rack, side, row, tier] = parts;
   return addressValue('section', parts.join(''), 'Что означает номер секции',
-    `${rack} — стеллаж, ${side} — сторона, ${row} — ряд, ${tier} — ярус.`);
+    `${rack} — стеллаж, ${side ? `${side} — сторона, ` : ''}${row} — ряд, ${tier} — ярус.`);
 }
 function placeValue(item) {
   return addressValue('place', singleText(shelfPosition(item)), 'Как считать места на полке',

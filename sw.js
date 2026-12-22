@@ -1,4 +1,4 @@
-const release = {"version":"0.3.0-preview.16","files":{"index.html":"00e3ecaa33a72689966e002980eb08637e19b2ac085fc72103cde7a9973c32ed","style.css":"9876c20adf28f448fb5d7720a80f5e4f25de10f7800652ac6f1fee07eb6b8d6e","package-config.js":"9fdae766f337959f4fb26dc5625401d97db22cfedf86e6e2cad98a965f7773fc","single-case.js":"d4244a2509a7712f2b21f09f063725f551a13f4780e70b2cabd941c15d4dfd85","app.js":"a8061f9218474e13446f901da0102d7b92576cfd9a44f3ce9f2eace66486abc4","plan.jpg":"208ceddc2641a947950cb0a1acd8b710371e60b4695b735c4b21954051dece09","nopriz.png":"b928873419a25e892ee2d72e693c152053e9b92b705e82d311a8d0cabfbcfc30","demo-shelf.jpg":"a88daa528ad10e6c6ded33bcb9057f92dcbd693ddc6035e7c0d2c858467ac3ef"},"privateCatalog":false,"workingOnly":true,"workerHash":"1deab6fb0ff89d751657efa8df383215e5904137ba5a65fc2f0f826a0f48216e","id":"b51e0d0dfc91ebeeebe94c4f16b2008fb116f631f44cb8e38f4bdbef0b30d9af"};
+const release = {"version":"0.3.0-preview.17","files":{"index.html":"00e3ecaa33a72689966e002980eb08637e19b2ac085fc72103cde7a9973c32ed","style.css":"9876c20adf28f448fb5d7720a80f5e4f25de10f7800652ac6f1fee07eb6b8d6e","package-config.js":"313c0185290bc5f9ee1b2321b97fa5017b633be99417e3e4ee1205f40c3073e4","single-case.js":"4b14bfdd164bf032109bb424a0ea98fd161e5fb59ce69acc09eb87194d14c043","app.js":"ceaa831a82efd4379bc36c4e6596f89e1debfbd884b894e574e332ea14ab275c","plan.jpg":"208ceddc2641a947950cb0a1acd8b710371e60b4695b735c4b21954051dece09","nopriz.png":"b928873419a25e892ee2d72e693c152053e9b92b705e82d311a8d0cabfbcfc30","demo-shelf.jpg":"a88daa528ad10e6c6ded33bcb9057f92dcbd693ddc6035e7c0d2c858467ac3ef"},"privateCatalog":false,"workingOnly":true,"workerHash":"1deab6fb0ff89d751657efa8df383215e5904137ba5a65fc2f0f826a0f48216e","id":"5355796f873ec41e15701f344608043de4a6b619b8a14ef6f763ee197607acc8"};
 const warehousePackage = {
   // The worker reports the validated release actually used by this page.
   cacheName: null,
@@ -12,7 +12,7 @@ const warehousePackage = {
     return catalog?.schema === 2 && !catalog.demo && this.validFolderCatalog(catalog);
   },
   validFolderCatalog(catalog) {
-    const {folders, count, searchableCount, revision, shelfEnds} = catalog;
+    const {folders, count, searchableCount, revision, shelfEnds, unverifiedRanges = []} = catalog;
     if (!Array.isArray(folders) || folders.length === 0 || folders.length !== count
       || typeof revision !== 'string' || !revision) return false;
     const ids = new Set();
@@ -22,40 +22,58 @@ const warehousePackage = {
     if (shelfEnds !== undefined) {
       if (!shelfEnds || typeof shelfEnds !== 'object' || Array.isArray(shelfEnds)) return false;
       for (const [key, end] of Object.entries(shelfEnds)) {
-        if (!/^С-\d{2}-[АБ]-\d+-\d+$/.test(key) || !Number.isSafeInteger(end) || end < 1) return false;
+        if (!/^С-\d{2}(?:-[АБ])?-\d+-\d+$/.test(key) || !Number.isSafeInteger(end) || end < 1) return false;
       }
     }
     const validNumber = number => Number.isInteger(number) && number >= 6 && number <= 210300;
+    if (!Array.isArray(unverifiedRanges) || !unverifiedRanges.every((range, i) =>
+      Array.isArray(range) && range.length === 2 && range.every(validNumber) && range[0] <= range[1]
+      && (i === 0 || unverifiedRanges[i - 1][1] + 1 < range[0]))) return false;
     for (const item of folders) {
       if (!item || typeof item.folderId !== 'string' || !item.folderId
         || typeof item.folder !== 'string' || !item.folder || !/^С-\d{2}$/.test(item.rack)
-        || !['А', 'Б'].includes(item.side)
+        || !['А', 'Б', null].includes(item.side)
         || ![item.row, item.tier, item.position].every(n => Number.isInteger(n) && n > 0)
         || ![item.x, item.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return false;
-      const place = `${item.rack}-${item.side}-Р${String(item.row).padStart(2,'0')}-Я${String(item.tier).padStart(2,'0')}-П${String(item.position).padStart(3,'0')}`;
+      const place = [item.rack, item.side, `Р${String(item.row).padStart(2,'0')}`,
+        `Я${String(item.tier).padStart(2,'0')}`, `П${String(item.position).padStart(3,'0')}`].filter(Boolean).join('-');
       if (item.place !== place || ids.has(item.folderId) || places.has(place)) return false;
       if (item.position > (shelfEnds?.[this.shelfKey(item)] ?? Infinity)) return false;
       ids.add(item.folderId);
       places.add(place);
-      if (item.number !== null) {
-        if (!validNumber(item.number) || exact.has(item.number) || item.from !== null || item.to !== null) return false;
-        exact.add(item.number);
+      if (item.numbers !== undefined && (!Array.isArray(item.numbers) || !item.numbers.length || item.number !== null)) return false;
+      const numbers = item.numbers ?? (item.number === null ? [] : [item.number]);
+      if (numbers.length) {
+        if (item.from !== null || item.to !== null) return false;
+        for (const number of numbers) {
+          if (!validNumber(number) || exact.has(number)) return false;
+          exact.add(number);
+        }
       } else if (item.from !== null || item.to !== null) {
         if (!validNumber(item.from) || !validNumber(item.to) || item.from > item.to) return false;
         ranges.push(item);
       }
     }
     ranges.sort((a,b) => a.from - b.from);
-    return searchableCount > 0 && searchableCount === ranges.length + exact.size
-      && ranges.every((item,i) => i === 0 || ranges[i-1].to < item.from);
+    let highest = 0;
+    for (const item of ranges) {
+      if (highest >= item.from && !unverifiedRanges.some(([from, to]) =>
+        from <= item.from && to >= Math.min(highest, item.to))) return false;
+      highest = Math.max(highest, item.to);
+    }
+    return searchableCount > 0 && searchableCount === ranges.length + exact.size;
   },
   shelfKey({rack, side, row, tier}) {
-    return `${rack}-${side}-${row}-${tier}`;
+    return [rack, side, row, tier].filter(value => value !== null).join('-');
+  },
+  requiresAddressCheck(catalog, number) {
+    return (catalog.unverifiedRanges ?? []).some(([from, to]) => from <= number && number <= to);
   },
   lookup(catalog, number) {
     const {folders} = catalog;
-    const item = folders.find(folder => folder.number === number)
-      ?? folders.find(folder => folder.from !== null && folder.from <= number && number <= folder.to);
+    const direct = folders.find(folder => folder.number === number || folder.numbers?.includes(number));
+    const item = direct ?? (!this.requiresAddressCheck(catalog, number) &&
+      folders.find(folder => folder.from !== null && folder.from <= number && number <= folder.to));
     if (!item) return;
     const key = this.shelfKey(item);
     const neighbors = [-1,1].map(offset => folders.find(folder =>
