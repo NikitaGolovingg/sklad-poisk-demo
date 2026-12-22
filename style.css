@@ -157,7 +157,6 @@ button:focus-visible,input:focus-visible { outline:2px solid var(--blue); outlin
   transform:translate(-50%,-100%); pointer-events:none;
 }
 .pin svg { display:block; width:21px; height:33px; }
-.pin-approximate svg path { fill:#805400; }
 .map-accuracy { margin:0 12px 8px; font-size:.875rem; }
 .zoom-map {
   position:absolute; right:10px; bottom:9px; width:44px; height:44px; padding:10px;

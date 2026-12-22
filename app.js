@@ -70,13 +70,27 @@ homeButton.addEventListener('click', () => {
 
 // Pixel bounds of the five three-bay racks in the right bank of plan.jpg (1930 × 1320).
 const rackPlanTops = {'С-01':852, 'С-02':921, 'С-03':993, 'С-04':1065, 'С-05':1134};
-const leftBankCenters = {
-  'С-06':774, 'С-07':824, 'С-08':896, 'С-09':966,
-  'С-10':1034, 'С-11':1106, 'С-12':1163, 'С-13':1190
+// Centers of the four bays, from left to right on the plan.
+const fourBayCenters = [1206, 1264, 1320, 1376];
+const leftBankTops = {'С-07':795, 'С-08':866, 'С-09':936, 'С-10':1005, 'С-11':1076};
+// For single-sided racks list the bay centers as seen by someone facing the shelves.
+const singleSidedBays = {
+  'С-06': {x:fourBayCenters, y:774},
+  'С-12': {x:[...fourBayCenters].reverse(), y:1162},
+  'С-13': {x:fourBayCenters, y:1194},
+  'С-14': {x:[1380, 1330, 1280], y:1237},
+  'С-15': {x:[1217, 1167, 1117], y:1238}
 };
 function mapPoint(item) {
-  const leftBankY = leftBankCenters[item.rack];
-  if (Number.isFinite(leftBankY)) return {x:1291 / 1930, y:leftBankY / 1320, approximate:true};
+  const singleSided = singleSidedBays[item.rack];
+  const singleX = singleSided?.x[item.row - 1];
+  if (item.side === null && Number.isFinite(singleX))
+    return {x:singleX / 1930, y:singleSided.y / 1320, approximate:false};
+  const leftTop = leftBankTops[item.rack];
+  if (Number.isFinite(leftTop) && ['А','Б'].includes(item.side) && [1,2,3,4].includes(item.row)) {
+    const bay = item.side === 'А' ? 4 - item.row : item.row - 1;
+    return {x:fourBayCenters[bay] / 1930, y:(leftTop + (item.side === 'А' ? 14 : 43)) / 1320, approximate:false};
+  }
   const top = rackPlanTops[item.rack];
   if (!Number.isFinite(top)) return {x:item.x, y:item.y, approximate:true};
   if (!['А','Б'].includes(item.side) || ![1,2,3].includes(item.row))
@@ -88,8 +102,8 @@ function mapPoint(item) {
 function warehouseMap(item) {
   const {x, y, approximate} = mapPoint(item);
   const rack = rackWithSide(item);
-  const pin = `<span class="pin${approximate ? ' pin-approximate' : ''}" style="left:${x * 100}%;top:${y * 100}%"
-    role="img" aria-label="${approximate ? `Примерное расположение стеллажа ${rack}` : `Место дела № ${singleText(item.number)}, стеллаж ${rack}`}">
+  const pin = `<span class="pin" style="left:${x * 100}%;top:${y * 100}%"
+    role="img" aria-label="${approximate ? `Примерное расположение стеллажа ${rack}` : `Дело № ${singleText(item.number)}, стеллаж ${rack}, ряд ${singleText(item.row)}`}">
     <svg viewBox="0 0 28 44" aria-hidden="true"><path fill="#ed0000" d="M14 44C11 29 0 22 0 14a14 14 0 1 1 28 0c0 8-11 15-14 30Z"/><circle cx="14" cy="14" r="5" fill="white"/></svg>
   </span>`;
   return `<section class="warehouse-map"><div class="map"><div class="map-layer"><img src="plan.jpg" alt="Схема рабочей зоны склада">${pin}</div></div>
