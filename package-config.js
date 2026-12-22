@@ -5,7 +5,7 @@ const warehousePackage = {
     return 'warehouse-single-case-shell-' + id;
   },
   // Pixel coordinates in app.js are approved for this specific 1930 × 1320 map.
-  mapHash: '8f7e553c2a0665f778d99fc17c027028ff93e6e61b3913a05531403615169dea',
+  mapHash: '208ceddc2641a947950cb0a1acd8b710371e60b4695b735c4b21954051dece09',
   resources: ['index.html', 'style.css', 'package-config.js', 'single-case.js', 'app.js', 'plan.jpg', 'nopriz.png', 'demo-shelf.jpg'],
   validCatalog(catalog) {
     return catalog?.schema === 2 && !catalog.demo && this.validFolderCatalog(catalog);
