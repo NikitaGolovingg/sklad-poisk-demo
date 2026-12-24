@@ -1,4 +1,4 @@
-const release = {"version":"0.3.0-preview.19","files":{"index.html":"00e3ecaa33a72689966e002980eb08637e19b2ac085fc72103cde7a9973c32ed","style.css":"5428436da8070941b75069876050a28002ed5d3e65bfee985edeeedab51c35d3","package-config.js":"313c0185290bc5f9ee1b2321b97fa5017b633be99417e3e4ee1205f40c3073e4","single-case.js":"4b14bfdd164bf032109bb424a0ea98fd161e5fb59ce69acc09eb87194d14c043","app.js":"4b9975917a0221ff35ef025fac6b8b8cf2c477c003a4804eacef01744e37b7dc","plan.jpg":"208ceddc2641a947950cb0a1acd8b710371e60b4695b735c4b21954051dece09","nopriz.png":"b928873419a25e892ee2d72e693c152053e9b92b705e82d311a8d0cabfbcfc30","demo-shelf.jpg":"a88daa528ad10e6c6ded33bcb9057f92dcbd693ddc6035e7c0d2c858467ac3ef"},"privateCatalog":false,"workingOnly":true,"workerHash":"1deab6fb0ff89d751657efa8df383215e5904137ba5a65fc2f0f826a0f48216e","id":"6de77a831a7fa17380ee962eb29227b9e4f1ab465504a3c4f7cfb2aa6fd7211d"};
+const release = {"version":"0.3.0-manual.6","files":{"index.html":"8714863a230ceade107d787b68e0e9a6cae999b0aeb5bdc2238c21b557ef59ff","style.css":"7cc1d506a5ae0e55ff2dfcb70784b97edcb5d463da7da3746264559868f6527c","package-config.js":"117ed41a25102fc7e0f91e07a21347f1185d0602021a27a00926a9b365f295e7","single-case.js":"c09ebdcee17d2a63c417a5ae26aa6067418ef24c346726e43545ad34bb743999","app.js":"cf7773ddaf1fe1cd3439615f0db0d28d06f54c7c1fa0a813708ddcdb87016639","manual-batch.js":"7a5e6dfab0570a35cabf9931e392fb6c536cf7d5954fce8e2f5918c50b2ee695","plan.jpg":"208ceddc2641a947950cb0a1acd8b710371e60b4695b735c4b21954051dece09","nopriz.png":"b928873419a25e892ee2d72e693c152053e9b92b705e82d311a8d0cabfbcfc30","demo-shelf.jpg":"a88daa528ad10e6c6ded33bcb9057f92dcbd693ddc6035e7c0d2c858467ac3ef"},"privateCatalog":false,"workingOnly":true,"workerHash":"59705f965d99ebb2c20a652fff3d029eebe4918c176c3fb00972eb65202b40f9","id":"4e198f4a89ace7f01690b905104b66907a3979e0c296184215c4de526a7df046"};
 const warehousePackage = {
   // The worker reports the validated release actually used by this page.
   cacheName: null,
@@ -7,7 +7,9 @@ const warehousePackage = {
   },
   // Pixel coordinates in app.js are approved for this specific 1930 × 1320 map.
   mapHash: '208ceddc2641a947950cb0a1acd8b710371e60b4695b735c4b21954051dece09',
-  resources: ['index.html', 'style.css', 'package-config.js', 'single-case.js', 'app.js', 'plan.jpg', 'nopriz.png', 'demo-shelf.jpg'],
+  manualSyncEndpoint: null,
+  resources: ['index.html', 'style.css', 'package-config.js', 'single-case.js', 'app.js', 'manual-batch.js',
+    'plan.jpg', 'nopriz.png', 'demo-shelf.jpg'],
   validCatalog(catalog) {
     return catalog?.schema === 2 && !catalog.demo && this.validFolderCatalog(catalog);
   },
@@ -113,7 +115,7 @@ async function checked(response, name, descriptor) {
 }
 
 async function validate(cache, descriptor) {
-  await Promise.all(resources.map(async name => checked(await cache.match(url(name)), name, descriptor)));
+  await Promise.all(Object.keys(descriptor.files).map(async name => checked(await cache.match(url(name)), name, descriptor)));
 }
 
 async function inspect(name) {
@@ -146,7 +148,7 @@ async function previousNames() {
 // own shell entries and never touch the separately imported catalog.
 async function retainBackup() {
   if (!await inspect(cacheName)) return;
-  const owned = new Set([...warehousePackage.resources,'catalog.json','plan.png','ready'].map(url));
+  const owned = new Set([...warehousePackage.resources,'catalog.json','plan.png','photo-request.js','ready'].map(url));
   let retained = false;
   for (const name of await previousNames()) {
     if (!retained && await inspect(name)) {

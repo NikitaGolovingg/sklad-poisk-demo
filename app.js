@@ -18,46 +18,65 @@ const importedCatalogCache = 'warehouse-imported-catalog-v1';
 const importedCatalogKey = new URL('./local-catalog', location.href);
 const importRequiredKey = 'warehouse-require-import:' + importedCatalogKey.href;
 
-function searchScreen() {
-  return `<section class="search-screen">
-    ${folderIcon}
-    <h1>Поиск дела на складе</h1>
+function homeScreen() {
+  return `<section class="search-screen manual-home">${folderIcon}<h1 data-screen-heading tabindex="-1">Складской поисковик</h1>
+    ${singleAction('Найти дело','search','search')}
+    ${singleAction('Собрать подборку дел','manual-choice','folder')}
+    ${catalogImportControls()}</section>`;
+}
+
+function searchScreen(manual = false) {
+  return `<section class="search-screen ${manual ? 'editing manual-search has-bottom-action' : ''}">
+    ${manual ? '' : folderIcon}
+    <h1 data-screen-heading tabindex="-1">${manual ? 'Добавить дело' : 'Поиск дела на складе'}</h1>
     <p id="hint">Введите номер дела<br>от 6 до 210300</p>
     <form novalidate>
       <div class="search-field">
         ${singleIcon('search')}
         <input id="number" type="text" inputmode="numeric" enterkeyhint="search" autocomplete="off"
           placeholder="Номер дела" aria-label="Номер дела" aria-describedby="hint error">
-        <button type="button" class="clear-query" aria-label="Очистить поиск">×</button>
+        <button type="button" class="clear-query" aria-label="Очистить поиск">${manual ? singleIcon('cross') : '×'}</button>
       </div>
-      <button type="submit" class="primary single-action" hidden>Найти</button>
+      <button type="submit" class="primary single-action" ${manual ? '' : 'hidden'}>Найти</button>
       <p id="error" class="notice-error" role="alert"></p>
     </form>
     <div id="preview" aria-live="polite"></div>
-    <div class="catalog-import">
+    ${manual ? `<div class="bottom-action"><div class="bottom-action-inner"><button type="button" class="primary single-action" data-action="manual-list" ${manualItems(manualState?.active).length ? '' : 'disabled'}>${singleIcon('layers')}В подборку</button></div></div>` : catalogImportControls()}
+  </section>`;
+}
+
+function catalogImportControls() {
+  return `<div class="catalog-import">
       <button type="button" class="catalog-import-button" data-action="import-catalog">Импорт каталога</button>
       <input type="file" id="catalog-file" accept=".json,application/json" hidden>
       <p class="catalog-status" role="status">${usingImportedCatalog ? 'Используется импортированный каталог' : ''}</p>
-    </div>
-  </section>`;
+    </div>`;
 }
 
 function syncHeader() {
   homeButton.disabled = !catalog;
   backButton.hidden = currentScreen === 'preparation'
-    || (currentScreen === 'search' && !app.querySelector('.search-screen.editing'));
+    || currentScreen === 'home';
+  const badge = document.querySelector('.header-batch');
+  badge.hidden = !['manual-search','manual-list','manual-location','manual-return'].includes(currentScreen);
+  badge.disabled = !manualItems(manualState?.active).length;
+  const remaining = manualRemaining(manualState?.active);
+  badge.querySelector('span').textContent = remaining;
+  badge.setAttribute('aria-label','Подборка дел, осталось ' + remaining);
 }
 
 function goBack() {
   if (!catalog) return;
+  closeCaseContextMenu();
   const previous = trail.pop();
   if (!previous) {
-    render('search',{focus:false});
+    render('home',{focus:false});
     homeButton.focus({preventScroll:true});
     return;
   }
   currentScreen = previous.screen;
-  app.replaceChildren(previous.content);
+  if (currentScreen === 'manual-list' || currentScreen === 'manual-choice') app.innerHTML = views[currentScreen]();
+  else app.replaceChildren(previous.content);
   syncHeader();
   window.scrollTo(0,previous.scrollY);
   if (previous.mapScroll) app.querySelector('.map').scrollTo(previous.mapScroll.x,previous.mapScroll.y);
@@ -65,8 +84,9 @@ function goBack() {
 }
 backButton.addEventListener('click', goBack);
 homeButton.addEventListener('click', () => {
-  if (catalog) render('search',{focus:false});
+  if (catalog) render('home',{focus:false});
 });
+document.querySelector('.header-batch').addEventListener('click',showManualList);
 
 // Pixel bounds of the five three-bay racks in the right bank of plan.jpg (1930 × 1320).
 const rackPlanTops = {'С-01':852, 'С-02':921, 'С-03':993, 'С-04':1065, 'С-05':1134};
@@ -164,14 +184,22 @@ function enableMapGestures(view) {
   view.addEventListener('touchcancel', finish, {passive:false});
 }
 const views = {
+  home:homeScreen,
   search: searchScreen,
+  'manual-choice':manualChoice,
+  'manual-search':() => searchScreen(true),
+  'manual-list':manualList,
+  'manual-location':manualLocation,
+  'manual-return':manualReturn,
+  'manual-done':manualDone,
   'single-location': () => singleLocation(record),
   'single-return': () => singleReturn(record),
   'single-done': () => singleDone(record)
 };
 
 function render(screen, {focus = true, from} = {}) {
-  if (screen === 'search') {
+  closeCaseContextMenu();
+  if (screen === 'home' || (screen === 'search' && currentScreen !== 'home')) {
     trail.length = 0;
     record = null;
   } else {
@@ -189,6 +217,7 @@ function render(screen, {focus = true, from} = {}) {
 }
 
 function showPreparation(content) {
+  closeCaseContextMenu();
   currentScreen = 'preparation';
   app.innerHTML = `<section class="preparation-card">${content}</section>`;
   syncHeader();
@@ -200,6 +229,7 @@ function clearResult(input) {
   app.querySelector('#error').textContent = '';
   input.removeAttribute('aria-invalid');
   record = null;
+  manualResult = null;
 }
 
 function openSearch(input) {
@@ -211,9 +241,10 @@ function openSearch(input) {
 }
 
 app.addEventListener('submit', async event => {
-  event.preventDefault();
   const input = event.target.querySelector('#number');
-  if (!input || !catalog) return;
+  if (!input) return;
+  event.preventDefault();
+  if (!catalog) return;
   openSearch(input);
   const value = input.value.trim();
   clearResult(input);
@@ -230,11 +261,16 @@ app.addEventListener('submit', async event => {
   }
   const valid = /^\d+$/.test(value) && Number(value) >= 6 && Number(value) <= 210300;
   const match = valid && warehousePackage.lookup(catalog, Number(value));
+  if (valid && currentScreen === 'manual-search') {
+    if (match) input.blur();
+    return manualSearchResult(Number(value), match);
+  }
   if (match) {
     record = match;
     input.blur();
     input.closest('.search-screen').classList.add('single-search-with-result');
     app.querySelector('#preview').innerHTML = singleResult(match);
+    if (manualAlreadyOut(Number(value))) app.querySelector('#error').textContent = 'Дело уже изъято.';
     return;
   }
   if (!valid) input.setAttribute('aria-invalid','true');
@@ -277,15 +313,19 @@ app.addEventListener('click', event => {
     toggleMap(zoom);
     return;
   }
-  const action = event.target.closest('[data-action]')?.dataset.action;
+  const actionButton = event.target.closest('[data-action]');
+  const action = actionButton?.dataset.action;
+  if (action?.startsWith('manual-')) return handleManualAction(actionButton);
   if (action === 'prepare' && currentScreen === 'preparation') prepare();
   else if (action === 'import-catalog') app.querySelector('#catalog-file').click();
   else if (action === 'search' && catalog) render('search',{focus:false});
+  else if (action === 'home' && catalog) render('home',{focus:false});
   else if (record && Object.hasOwn(views,action)) render(action,{from:`[data-action="${action}"]`});
 });
 
 app.addEventListener('change', async event => {
   const input = event.target;
+  if (input.name === 'manual-pick' || input.matches('[data-manual-missing]')) return manualChange(event);
   if (input.id !== 'catalog-file' || !input.files.length) return;
   const file = input.files[0];
   const button = app.querySelector('[data-action=import-catalog]');
@@ -309,9 +349,11 @@ app.addEventListener('change', async event => {
     }
     catalog = imported;
     usingImportedCatalog = true;
+    await retainManualCatalog(imported).catch(() => { manualStorageError = true; });
+    await loadManualState();
     try { localStorage.setItem(importRequiredKey, 'yes'); } catch { /* Optional pilot guard. */ }
     document.querySelector('#app-status').textContent = 'Готово к работе без интернета';
-    render('search',{focus:false});
+    render('home',{focus:false});
     app.querySelector('.catalog-import-button').focus({preventScroll:true});
   } catch (error) {
     status.textContent = error.message + (catalog ? ' Текущий каталог сохранён.' : '');
@@ -387,7 +429,10 @@ async function startRelease(active) {
     revision:catalog?.revision ?? null
   });
   if (!await loadCatalog(active)) return requireCatalog();
-  render('search',{focus:false});
+  await retainManualCatalog(catalog).catch(() => { manualStorageError = true; });
+  await loadManualState();
+  render('home',{focus:false});
+  void syncManualEvents();
 }
 
 async function prepare() {

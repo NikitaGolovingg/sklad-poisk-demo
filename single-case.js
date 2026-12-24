@@ -1,4 +1,18 @@
 const singleCaseIcons = {
+  home:'<path d="m3 11 9-7 9 7M5 10v10h5v-6h4v6h5V10"/>',
+  cloud:'<path d="M7 18h11a4 4 0 0 0 .4-8 6.5 6.5 0 0 0-12.5 1.6A3.3 3.3 0 0 0 7 18Z"/>',
+  plus:'<path d="M6 12h12m-6-6v12"/>',
+  add:'<circle cx="12" cy="12" r="10"/><path d="M8 12h8m-4-4v8"/>',
+  tick:'<path d="m5 12 4 4 10-10"/>',
+  'circle-check':'<circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6.5V12l4 2.5"/>',
+  reply:'<path d="m8 3-5 5 5 5M3 8h12a6 6 0 0 1 0 12h-3"/>',
+  more:'<path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3.5"/>',
+  cross:'<path d="m6 6 12 12M18 6 6 18"/>',
+  'circle-cross':'<circle cx="12" cy="12" r="10"/><path d="m9 9 6 6m0-6-6 6"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"/>',
+  keyboard:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 13h1m3 0h1m3 0h1m3 0h1M8 16h8"/>',
+  camera:'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/>',
   document:'<path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h7"/>',
   folder:'<path d="M3 8V5h7l2 2h9v2M3 9h19l-2 11H3z"/>',
   rack:'<path d="M3 3v18m18-18v18M3 12h18M3 19h18M7 5h3v4H7zm7 0h3v4h-3zM7 15h3m4 0h3"/>',
@@ -87,12 +101,12 @@ function singleCard(item, kind) {
 function singleResult(item) {
   return `<section class="single-result">${singleCard(item,'result')}</section>`;
 }
-function singleLocation(item) {
+function singleLocation(item, {extra = '', action = bottomAction('Забрать дело','single-return','exit')} = {}) {
   return `<section class="single-screen single-location has-bottom-action">
     <h1 class="visually-hidden" data-screen-heading tabindex="-1">Расположение дела</h1>
     ${warehouseMap(item)}
     ${singleCard(item,'location')}
-    ${bottomAction('Забрать дело','single-return','exit')}
+    ${extra}${action}
   </section>`;
 }
 function shelfPreview(item) {
@@ -111,7 +125,7 @@ function shelfPreview(item) {
     </li>`;
   }).join('')}</ul></figure>`;
 }
-function singleReturn(item) {
+function singleReturn(item, {extra = '', confirmAction = 'single-done'} = {}) {
   return `<section class="single-screen single-return has-bottom-action">
     <div class="single-return-hint">${singleIcon('return')}<h1 data-screen-heading tabindex="-1">Верните папку на место:</h1></div>
     <section class="return-address" aria-label="Адрес папки">${locationRows([
@@ -120,7 +134,7 @@ function singleReturn(item) {
       ['place','Место',placeValue(item)]
     ])}</section>
     ${shelfPreview(item)}
-    ${bottomAction('Подтвердить возврат','single-done','check')}
+    ${extra}${bottomAction('Подтвердить возврат',confirmAction,'check')}
   </section>`;
 }
 function singleDone(item) {
